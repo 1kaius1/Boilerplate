@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# commit-msg hook: reject any commit message that carries AI attribution.
+#
+# Git runs this after the message is written and passes the path of the
+# message file as $1. A non-zero exit aborts the commit. Because it checks
+# the final message, it catches -m, -F, --trailer, --amend and an editor
+# alike. It does NOT run when a commit uses --no-verify (or -n), so a
+# PreToolUse guard should deny those flags too.
+#
+# Install in each clone, from the repo root (the hook file must be executable):
+#   git config core.hooksPath .githooks
+
+set -u
+
+msg_file="$1"
+
+# The editor flow with "git commit -v" appends the full diff below a
+# "scissors" line. Only the part above it is the message, so drop the rest.
+# (sed here only reads the file and prints to stdout.)
+message=$(sed '/^# -* >8 -*$/,$d' "$msg_file")
+
+# Case-insensitive patterns. Comment lines are checked too on purpose:
+# with -m, a line starting with # stays in the stored message.
+hits=$(printf '%s\n' "$message" | grep -i -E \
+  -e 'co-authored-by[[:space:]]*:' \
+  -e 'claude-session[[:space:]]*:' \
+  -e 'noreply@anthropic\.com' \
+  -e 'claude\.ai/code' \
+  -e 'claude\.com/claude-code' \
+  -e 'generated with .*claude' \
+  || true)
+
+if [ -n "$hits" ]; then
+  {
+    echo "commit-msg: commit rejected. The message contains AI attribution:"
+    printf '%s\n' "$hits" | sed 's/^/  /'
+    echo "Remove those lines and commit again. Never add Co-Authored-By,"
+    echo "Claude-Session or similar attribution to a commit message."
+  } >&2
+  exit 1
+fi
+
+exit 0
