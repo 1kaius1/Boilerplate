@@ -6,7 +6,8 @@ Claude Code loads this automatically - there is nothing to reference or open man
 Several of these rules are also enforced, not just stated, by `.claude/settings.json`
 and `.claude/hooks/`: force-push, pushing to master/main, `git reset --hard`, and
 `gh pr merge` are denied; committing on master/main is blocked by a hook; AI
-attribution is disabled; edited files are run through the language's formatter.
+attribution is disabled; edited files are run through the language's formatter. A git
+`commit-msg` hook (`.githooks/`) also rejects commit messages with AI attribution.
 If one of those blocks an action, do not look for a way around it - stop and tell
 the user.
 

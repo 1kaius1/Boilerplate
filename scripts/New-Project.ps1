@@ -4,8 +4,9 @@
 .DESCRIPTION
     Copies the chosen type directory plus Universal/, picks the matching
     CLAUDE.md/ARCHITECTURE.md/README.md variant, prunes unused
-    .claude/rules/ language files, substitutes placeholders, and adds a
-    LICENSE + .gitignore before the first commit. Optionally creates and
+    .claude/rules/ language files, substitutes placeholders, enables the
+    .githooks/ commit-msg hook, and adds a LICENSE + .gitignore before the
+    first commit. Optionally creates and
     configures the GitHub repository too (-InitRepo).
 
     First run: -Dest must not exist yet, or be empty (a pre-existing .git\
@@ -326,6 +327,15 @@ function Invoke-Scaffold {
         }
 
         Write-Gitignore
+
+        # core.hooksPath is per-clone git config, so copying .githooks\ is not
+        # enough on its own. Set it now if Dest is already a git repository;
+        # otherwise the closing "Next:" text tells the user, and -InitRepo
+        # sets it right after git init.
+        if (Test-Path '.git') {
+            & git config core.hooksPath .githooks
+        }
+
         if ($Type -eq 'WoW-AddOn') {
             Write-Host 'Skipping LICENSE fetch - WoW-AddOn defaults to no license / all rights'
             Write-Host "reserved, not this boilerplate's usual AGPLv3/Commercial default (see"
@@ -343,6 +353,11 @@ function Invoke-Scaffold {
             Write-Host "Next: fill in the placeholders above, then either follow README.md's"
             Write-Host 'Repository Setup section by hand, or re-run this exact command with'
             Write-Host '-InitRepo to create and push the GitHub repo.'
+            if (-not (Test-Path '.git')) {
+                Write-Host ''
+                Write-Host 'Git hooks: after git init, enable the commit-msg hook in .githooks/ with'
+                Write-Host '  git config core.hooksPath .githooks'
+            }
         }
     } finally {
         Pop-Location
@@ -385,7 +400,19 @@ function Invoke-InitRepo {
         & gh repo create "$Owner/$Repo" $visibility
 
         & git init -b master
+        # Set before the first commit so the initial commit message is checked
+        # too. Skipped for a project scaffolded before .githooks\ was shipped.
+        $hasHooks = Test-Path '.githooks' -PathType Container
+        if ($hasHooks) { & git config core.hooksPath .githooks }
         & git add .
+        # Record the hooks as executable in the index; a scaffold done on
+        # Windows would otherwise commit them as 644 and Linux/macOS clones
+        # would ignore them.
+        if ($hasHooks) {
+            Get-ChildItem '.githooks' -File | ForEach-Object {
+                & git update-index --chmod=+x -- ".githooks/$($_.Name)"
+            }
+        }
         & git commit -m 'chore: initial commit'
         & git remote add origin "git@github.com:$Owner/$Repo.git"
         & git push -u origin master

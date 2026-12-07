@@ -65,6 +65,10 @@ off-topic, abusive, or not aligned with the project goals.
 git clone https://github.com/OWNER/REPO.git
 cd REPO
 
+# Enable the repository's git hooks (the commit-msg hook rejects AI-attribution
+# lines). This is per-clone config, so a fresh clone does not have it.
+git config core.hooksPath .githooks
+
 # Go - download dependencies
 go mod download
 

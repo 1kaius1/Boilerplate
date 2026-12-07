@@ -4,8 +4,8 @@
 # Scaffolds a new project from this boilerplate: copies the chosen type
 # directory plus Universal/, picks the matching CLAUDE.md/ARCHITECTURE.md/
 # README.md variant, prunes unused .claude/rules/ language files,
-# substitutes placeholders, and adds a LICENSE + .gitignore before the
-# first commit. Optionally creates and configures the GitHub repository
+# substitutes placeholders, enables the .githooks/ commit-msg hook, and adds
+# a LICENSE + .gitignore before the first commit. Optionally creates and configures the GitHub repository
 # too (--init-repo). See --help for usage.
 set -euo pipefail
 
@@ -227,6 +227,16 @@ scaffold() {
     done
 
   write_gitignore
+
+  # core.hooksPath is per-clone git config, so copying .githooks/ is not
+  # enough on its own. Set it now if DEST is already a git repository;
+  # otherwise the closing "Next:" text tells the user, and --init-repo sets
+  # it right after git init.
+  chmod +x .githooks/*
+  if [ -d .git ]; then
+    git config core.hooksPath .githooks
+  fi
+
   if [ "$TYPE" = "WoW-AddOn" ]; then
     echo "Skipping LICENSE fetch - WoW-AddOn defaults to no license / all rights"
     echo "reserved, not this boilerplate's usual AGPLv3/Commercial default (see"
@@ -243,6 +253,11 @@ scaffold() {
     echo "Next: fill in the placeholders above, then either follow README.md's"
     echo "Repository Setup section by hand, or re-run this exact command with"
     echo "--init-repo to create and push the GitHub repo."
+    if [ ! -d .git ]; then
+      echo ""
+      echo "Git hooks: after git init, enable the commit-msg hook in .githooks/ with"
+      echo "  git config core.hooksPath .githooks"
+    fi
   fi
 }
 
@@ -425,7 +440,13 @@ init_repo() {
   gh repo create "${OWNER}/${REPO}" $visibility
 
   git init -b master
+  # Set before the first commit so the initial commit message is checked too.
+  # Skipped for a project scaffolded before .githooks/ was shipped.
+  [ -d .githooks ] && git config core.hooksPath .githooks
   git add .
+  # Record the hooks as executable in the index; a scaffold done on Windows
+  # would otherwise commit them as 644 and Linux/macOS clones would ignore them.
+  [ -d .githooks ] && git update-index --chmod=+x -- .githooks/*
   git commit -m "chore: initial commit"
   git remote add origin "git@github.com:${OWNER}/${REPO}.git"
   git push -u origin master

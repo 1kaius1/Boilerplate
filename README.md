@@ -46,6 +46,7 @@ These files are identical across all project types. Copy them as-is.
 | `Universal/.claude/hooks/block_default_branch_commit.sh` | `PreToolUse` hook that blocks `git commit` while on `master`/`main` - permission rules can match a command's text but not the branch it runs on |
 | `Universal/.claude/hooks/format_on_edit.sh` | `PostToolUse` hook that runs the language's formatter (gofmt, ruff, dotnet format, shellcheck, php-cs-fixer, stylua, gdformat) on each file Claude edits - each one optional, skipped if not installed |
 | `Universal/.claude/skills/ship/SKILL.md` | `/ship` skill: branch, CHANGELOG, tests, commit, push, PR - with the user approving every commit message, the PR text, and the push, and stopping before merge. User-invoked only |
+| `Universal/.githooks/commit-msg` | Git `commit-msg` hook that rejects commit messages carrying AI attribution (Co-Authored-By, Claude-Session, and similar), whoever writes the commit. Needs `git config core.hooksPath .githooks` in each clone; the scaffolders set it for you when the destination is already a git repo and with `--init-repo` |
 
 ### Per-Type Sets
 
@@ -113,6 +114,8 @@ Claude Code's permission system can outright deny an action (force-push, `git re
 (`rm -rf`), independent of whether the model remembers the rule. Where a permission
 rule can't see enough to decide - committing on `master` depends on the current
 branch, not the command text - a hook in `.claude/hooks/` does the check instead.
+A plain git `commit-msg` hook in `.githooks/` additionally rejects AI-attribution
+lines in commit messages, whether Claude or a person writes them.
 GitHub branch protection (see Repository Setup below) remains the authoritative
 server-side guard against direct pushes to `master`; the local rules stop Claude
 before it gets that far, and also cover repos that have no protection configured yet.
@@ -300,8 +303,8 @@ cp -r Boilerplate/CLI/ ~/projects/my_tool/
 # or
 cp -r Boilerplate/Web/ ~/projects/my_app/
 
-# Copy the universal files (trailing /. includes dotfiles - a bare
-# `Universal/*` glob would silently skip any that exist)
+# Copy the universal files (trailing /. includes dotfiles such as .claude/ and
+# .githooks/ - a bare `Universal/*` glob would silently skip them)
 cp -r Boilerplate/Universal/. ~/projects/my_tool/
 
 cd ~/projects/my_tool
@@ -367,6 +370,11 @@ gh repo create REPO --public
 # Initialize locally with the primary branch named explicitly, add the SSH remote,
 # commit, and push
 git init -b master
+
+# Enable the commit-msg hook shipped in .githooks/ (per-clone git config, so
+# every fresh clone needs this once)
+git config core.hooksPath .githooks
+
 git add .
 git commit -m "chore: initial commit"
 git remote add origin git@github.com:OWNER/REPO.git

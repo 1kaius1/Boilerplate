@@ -12,7 +12,8 @@ govern work on this repo itself (this repo has no `.claude/` of its own).
   `CLAUDE-<Type>-<Language>.md` per supported language, and `.claude/rules/<type>.md`.
 - `Universal/` - copied into every project after the type directory: shared docs,
   `.claude/settings.json`, `.claude/hooks/`, `.claude/skills/`, and `.claude/rules/`
-  (`universal.md` plus one file per shared language). Godot's and WoW-AddOn's language
+  (`universal.md` plus one file per shared language), and `.githooks/` (the git
+  `commit-msg` hook). Godot's and WoW-AddOn's language
   rules live in their own type directory instead (see README.md for why).
 - `scripts/new-project.sh` and `scripts/New-Project.ps1` - the two scaffolders. They
   copy, rename the chosen variants, prune unused language rules, substitute
@@ -33,6 +34,10 @@ govern work on this repo itself (this repo has no `.claude/` of its own).
   in template files unless they are meant to be replaced.
 - **Hidden files matter.** `.claude/` is a dotdir: in PowerShell, `Get-ChildItem` and
   `Copy-Item` wildcards need `-Force` to see it.
+- **Git hooks need activation.** `Universal/.githooks/` only runs once a project sets
+  `core.hooksPath` (per-clone config, so it cannot be copied). Both scaffolders set it
+  when the destination already has `.git` and in `--init-repo`, and otherwise print the
+  command. This repo does not use its own hooks - they are template output only.
 - **Generated-project rule files are always loaded** unless they have `paths:`
   frontmatter. Keep `universal.md` short and put language-specific rules in path-scoped
   files.

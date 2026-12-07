@@ -1,0 +1,2 @@
+# Git hooks are run by bash; CRLF line endings break the shebang line.
+Universal/.githooks/* text eol=lf

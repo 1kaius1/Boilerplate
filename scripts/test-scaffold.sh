@@ -9,6 +9,8 @@
 #     nested template directory were left behind
 #   - exactly the right language rule files survived pruning
 #   - settings.json is valid JSON and the hooks/skill shipped
+#   - the git commit-msg hook shipped, is executable, rejects AI attribution,
+#     and core.hooksPath is set when the destination was already a git repo
 #   - no required placeholder token survived substitution
 #   - re-running into the now-populated destination is refused
 #   - the bash and PowerShell outputs are identical (LICENSE excluded - it's
@@ -90,15 +92,40 @@ run_scaffolder() {
 }
 
 check_output() {
-  local type="$1" lang="$2" dest="$3"
-  local f r keep
+  local type="$1" lang="$2" dest="$3" mode="$4"
+  local f r keep msg
 
   for f in CLAUDE.md ARCHITECTURE.md README.md CHANGELOG.md PLANNING.md CONTRIBUTING.md \
            CLA.md .gitignore .claude/settings.json .claude/rules/universal.md \
            .claude/hooks/block_default_branch_commit.sh .claude/hooks/format_on_edit.sh \
-           .claude/skills/ship/SKILL.md; do
+           .claude/skills/ship/SKILL.md .githooks/commit-msg; do
     [ -e "$dest/$f" ] || fail "$f missing"
   done
+
+  # Git hooks: shipped unchanged, executable, working, and wired up only when
+  # the destination was already a git repository (a fresh one has no .git).
+  if [ -f "$dest/.githooks/commit-msg" ]; then
+    cmp -s "$ROOT/Universal/.githooks/commit-msg" "$dest/.githooks/commit-msg" \
+      || fail ".githooks/commit-msg differs from Universal/.githooks/commit-msg"
+    case "$(uname -s)" in
+      MINGW*|MSYS*|CYGWIN*) ;;  # -x is not meaningful on Windows file systems
+      *) [ -x "$dest/.githooks/commit-msg" ] || fail ".githooks/commit-msg is not executable" ;;
+    esac
+    msg="$(mktemp "$WORK/msg.XXXXXX")"
+    printf 'feat: add thing\n\nCo-Authored-By: Someone <someone@example.invalid>\n' >"$msg"
+    bash "$dest/.githooks/commit-msg" "$msg" >/dev/null 2>&1 \
+      && fail "commit-msg hook accepted a message with AI attribution"
+    printf 'feat: add thing\n' >"$msg"
+    bash "$dest/.githooks/commit-msg" "$msg" >/dev/null 2>&1 \
+      || fail "commit-msg hook rejected a clean message"
+    rm -f "$msg"
+  fi
+  if [ "$mode" = pregit ]; then
+    [ "$(git -C "$dest" config core.hooksPath 2>/dev/null)" = ".githooks" ] \
+      || fail "core.hooksPath not set to .githooks in a pre-initialized destination"
+  else
+    [ ! -e "$dest/.git" ] || fail "fresh destination unexpectedly has a .git"
+  fi
   [ ! -e "$dest/$type" ] || fail "template nested at $type/"
   [ ! -e "$dest/Universal" ] || fail "template nested at Universal/"
   if compgen -G "$dest/CLAUDE-*.md" >/dev/null || compgen -G "$dest/ARCHITECTURE-*.md" >/dev/null \
@@ -137,7 +164,7 @@ for combo in "${COMBOS[@]}"; do
         fail "$style scaffolder exited non-zero (see $dest.log)"
         continue
       fi
-      check_output "$type" "$lang" "$dest"
+      check_output "$type" "$lang" "$dest" "$mode"
       if run_scaffolder "$style" "$type" "$lang" "$dest" "$dest.rerun.log"; then
         fail "$style re-run into a populated destination was not refused"
       fi
@@ -153,6 +180,7 @@ done
 echo "== static analysis"
 if command -v shellcheck >/dev/null 2>&1; then
   shellcheck "$SH" "$ROOT/scripts/test-scaffold.sh" "$ROOT"/Universal/.claude/hooks/*.sh \
+    "$ROOT"/Universal/.githooks/* \
     || fail "shellcheck reported issues"
 else
   echo "  shellcheck not installed - skipped"
