@@ -383,7 +383,7 @@ print_remaining_placeholders() {
   if [ -n "$prose_files" ]; then
     found=1
     echo "Files with unfilled <!-- description --> placeholders:"
-    echo "$prose_files" | sed 's/^/  /'
+    while IFS= read -r line; do echo "  $line"; done <<< "$prose_files"
   fi
   # Bare SCREAMING_SNAKE_CASE tokens that were never substituted - catches
   # the optional ones (PROJECT_OWNER_EMAIL, GOVERNING_LAW_JURISDICTION,
@@ -394,7 +394,7 @@ print_remaining_placeholders() {
   if [ -n "$token_files" ]; then
     found=1
     echo "Files with unfilled SCREAMING_SNAKE_CASE placeholders:"
-    echo "$token_files" | sed 's/^/  /'
+    while IFS= read -r line; do echo "  $line"; done <<< "$token_files"
   fi
   if [ "$found" -eq 0 ]; then
     echo "No placeholders remain."

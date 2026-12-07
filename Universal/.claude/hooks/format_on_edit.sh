@@ -57,7 +57,8 @@ case "$file" in
     fi
     ;;
   *.sh|*.bash)
-    # shellcheck lints rather than formats - surfacing its findings is the point.
+    # Unlike the other tools here, this one lints rather than formats -
+    # surfacing its findings is the point.
     have shellcheck && run shellcheck "$file" ;;
   *.php)
     have php-cs-fixer && run php-cs-fixer fix --quiet "$file" ;;
